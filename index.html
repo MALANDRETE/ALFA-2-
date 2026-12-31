@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080d19">
+<title>BTC Absorption Lab · Motor independiente</title>
+<script src="https://unpkg.com/lightweight-charts@5.0.8/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#080d19;--panel:#111a2b;--line:#26334a;--muted:#91a0b8;--text:#eef4ff;--blue:#2496ff;--red:#ff5364;--green:#37d6a0}
+*{box-sizing:border-box}body{margin:0;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom);background:linear-gradient(180deg,#0b1222,#070b14);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:960px;margin:auto;padding:17px 0 28px}header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
+h1{font-size:20px;margin:0 0 4px}.sub,.muted{font-size:12px;color:var(--muted)}.pill{border:1px solid var(--line);border-radius:99px;padding:7px 10px;font-size:11px;white-space:nowrap}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-right:6px}.on .dot{background:var(--green);box-shadow:0 0 8px var(--green)}
+.pricebox,.card{background:rgba(17,26,43,.96);border:1px solid var(--line);border-radius:14px}.pricebox{padding:13px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px}.price{font-size:28px;font-weight:800;letter-spacing:-1px;margin-top:4px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}.metric{padding:11px;background:#0b1424;border:1px solid var(--line);border-radius:11px}.label{font-size:10px;color:var(--muted)}.value{font-size:17px;font-weight:750;margin-top:5px;overflow-wrap:anywhere}.buy{color:var(--blue)}.sell{color:var(--red)}.card{padding:12px;margin-bottom:10px}.head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:9px}h2{font-size:14px;margin:0}.tag{font-size:10px;border:1px solid var(--line);border-radius:99px;padding:4px 7px;color:var(--muted)}
+#chart{height:520px;width:100%;position:relative;background:#0b1424;border:1px solid #24334b;border-radius:10px;overflow:hidden}.bigtrade-overlay{position:absolute;inset:0;width:100%;height:100%;z-index:8;pointer-events:none}
+.legend{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0;font-size:11px;color:var(--muted)}.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+.zone{padding:9px 2px;border-top:1px solid #26334a;font-size:12px;display:flex;justify-content:space-between;gap:8px}.zone span:last-child{text-align:right;color:var(--muted)}
+.note{font-size:11px;line-height:1.5;color:var(--muted);margin-top:8px}.actions{display:flex;gap:8px;flex-wrap:wrap}button{background:#1a2941;border:1px solid var(--line);color:var(--text);border-radius:9px;padding:9px 12px;font-size:12px;font-weight:650}
+@media(min-width:620px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.price{font-size:32px}}
+</style></head><body><main>
+<header><div><h1>BTC ABSORPTION LAB</h1><div class="sub">Motor 2 independiente · BTCUSDT Perpetual · Binance</div></div><div id="status" class="pill"><i class="dot"></i><span id="statusText">Conectando…</span></div></header>
+<section class="pricebox"><div><div class="label">ÚLTIMO PRECIO · USDT</div><div class="price" id="price">—</div></div><div class="muted" id="feed">Esperando aggTrade en directo</div></section>
+<section class="grid">
+<div class="metric"><div class="label">DELTA VELA ACTUAL · BTC</div><div class="value" id="delta">0.000000</div></div>
+<div class="metric"><div class="label">CVD SESIÓN · BTC</div><div class="value" id="cvd">0.000000</div></div>
+<div class="metric"><div class="label">BIG BUY · BTC</div><div class="value buy" id="bigbuy">0.000000</div></div>
+<div class="metric"><div class="label">BIG SELL · BTC</div><div class="value sell" id="bigsell">0.000000</div></div>
+</section>
+<section class="card"><div class="head"><h2>Gráfico propio · Velas, Big Trades y Delta</h2><span class="tag">1 MIN</span></div>
+<div class="legend"><span><i style="background:#37d6a0"></i>BUY · agresor comprador</span><span><i style="background:#ff5364"></i>SELL · agresor vendedor</span><span><i style="background:#37d6a0"></i>Absorción compradora</span><span><i style="background:#ff5364"></i>Absorción vendedora</span></div>
+<div id="chart"></div><div class="note" id="chartstatus">El motor procesa exclusivamente el flujo aggTrade recibido en vivo.</div></section>
+<section class="grid">
+<div class="metric"><div class="label">ABSORCIONES COMPRADORAS</div><div class="value buy" id="buyabs">0</div></div>
+<div class="metric"><div class="label">ABSORCIONES VENDEDORAS</div><div class="value sell" id="sellabs">0</div></div>
+<div class="metric"><div class="label">BIG TRADES DETECTADOS</div><div class="value" id="bigcount">0</div></div>
+<div class="metric"><div class="label">UMBRAL BIG TRADE · BTC</div><div class="value" id="threshold">0.0100</div></div>
+</section>
+<section class="card"><div class="head"><h2>Zonas de absorción fuerte</h2><span class="tag" id="zonecount">0 zonas</span></div><div id="zones" class="muted">Esperando 20 velas completas para establecer la referencia.</div><div class="note">Absorción compradora: presión vendedora agresiva elevada, poco desplazamiento y cierre recuperado. Absorción vendedora: condición inversa. Las zonas son detecciones heurísticas, no confirmaciones de entrada.</div></section>
+<section class="card"><div class="head"><h2>Control del motor</h2><span class="tag">INDEPENDIENTE</span></div><div class="actions"><button id="reset">Reiniciar sesión</button></div><div class="note">Este archivo funciona por separado. No incluye ni modifica el Motor 1, sus zonas, sus retesteos ni sus señales LONG/SHORT. Los Big Trades son aggTrade de tamaño alto; Binance puede agrupar ejecuciones del mismo taker.</div></section>
+<footer class="muted">Datos: Binance USDⓈ-M Futures · BTCUSDT aggTrade. Azul = comprador agresor (m=false); rojo = vendedor agresor (m=true). El gráfico y las estadísticas se calculan desde la apertura de esta página. No ejecuta órdenes ni garantiza resultados.</footer>
+</main>
+<script>
+(()=>{
+"use strict";
+const $=id=>document.getElementById(id),fmt=(n,d=4)=>Number(n||0).toFixed(d);
+const minute=60000;let ws,chart,candles,deltaSeries,overlay,overlayCtx,bigPrints=[],zoneLines=[];
+let current=null,bars=[],sample=[],threshold=.01,cvd=0,bigBuy=0,bigSell=0,bigCount=0,zones=[];
+function initChart(){
+ const L=window.LightweightCharts;if(!L){$("chartstatus").textContent="No se pudo cargar la biblioteca del gráfico.";return;}
+ chart=L.createChart($("chart"),{layout:{background:{color:"#0b1424"},textColor:"#91a0b8"},grid:{vertLines:{color:"rgba(38,51,74,.45)"},horzLines:{color:"rgba(38,51,74,.45)"}},rightPriceScale:{borderColor:"#26334a"},timeScale:{borderColor:"#26334a",timeVisible:true,secondsVisible:false},crosshair:{mode:1},width:$("chart").clientWidth,height:$("chart").clientHeight});
+ candles=chart.addSeries(L.CandlestickSeries,{upColor:"#37d6a0",downColor:"#ff5364",borderVisible:false,wickUpColor:"#37d6a0",wickDownColor:"#ff5364"});
+ deltaSeries=chart.addSeries(L.HistogramSeries,{priceScaleId:"delta",priceFormat:{type:"volume"},base:0,lastValueVisible:false,priceLineVisible:false},1);
+ chart.priceScale("delta").applyOptions({scaleMargins:{top:.78,bottom:.03},borderColor:"#26334a"});
+ overlay=document.createElement("canvas");overlay.className="bigtrade-overlay";$("chart").appendChild(overlay);overlayCtx=overlay.getContext("2d");
+ const resize=()=>{const w=$("chart").clientWidth,h=$("chart").clientHeight,dpr=window.devicePixelRatio||1;overlay.width=Math.round(w*dpr);overlay.height=Math.round(h*dpr);overlay.style.width=w+"px";overlay.style.height=h+"px";overlayCtx.setTransform(dpr,0,0,dpr,0,0);chart.applyOptions({width:w,height:h});drawBigPrints();};
+ new ResizeObserver(resize).observe($("chart"));chart.timeScale().subscribeVisibleTimeRangeChange(drawBigPrints);chart.timeScale().subscribeVisibleLogicalRangeChange(drawBigPrints);resize();
+}
+function updateMarkers(t,p,side,q){bigPrints.push({time:t,price:p,side,qty:q});if(bigPrints.length>240)bigPrints=bigPrints.slice(-240);drawBigPrints();}
+function drawBigPrints(){if(!overlayCtx||!overlay)return;const w=$("chart").clientWidth,h=$("chart").clientHeight;overlayCtx.clearRect(0,0,w,h);const ts=chart.timeScale();for(const b of bigPrints){const x=ts.timeToCoordinate(b.time),y=candles.priceToCoordinate(b.price);if(x==null||y==null||x<0||x>w||y<0||y>h)continue;const ratio=Math.max(1,b.qty/Math.max(threshold,.000001));const r=Math.max(5,Math.min(15,5+Math.log2(ratio)*2.1));const color=b.side==="BUY"?"#37d6a0":"#ff5364";overlayCtx.save();overlayCtx.shadowColor=color;overlayCtx.shadowBlur=r*.85;overlayCtx.beginPath();overlayCtx.arc(x,y,r,0,Math.PI*2);overlayCtx.fillStyle=b.side==="BUY"?"rgba(55,214,160,.22)":"rgba(255,83,100,.22)";overlayCtx.fill();overlayCtx.shadowBlur=0;overlayCtx.lineWidth=1.7;overlayCtx.strokeStyle=color;overlayCtx.stroke();overlayCtx.beginPath();overlayCtx.arc(x,y,Math.max(1.8,r*.23),0,Math.PI*2);overlayCtx.fillStyle=color;overlayCtx.fill();overlayCtx.restore();}}
+function syncZones(){zoneLines.forEach(x=>{try{candles.removePriceLine(x)}catch(e){}});zoneLines=[];zones.forEach(z=>{const c=z.side==="BUY"?"#37d6a0":"#ff5364";zoneLines.push(candles.createPriceLine({price:z.low,color:c,lineWidth:2,lineStyle:2,axisLabelVisible:true,title:z.side==="BUY"?"ABS BUY":"ABS SELL"}));zoneLines.push(candles.createPriceLine({price:z.high,color:c,lineWidth:2,lineStyle:2,axisLabelVisible:true,title:""}));});}
+function renderZones(){$("buyabs").textContent=zones.filter(z=>z.side==="BUY").length;$("sellabs").textContent=zones.filter(z=>z.side==="SELL").length;$("zonecount").textContent=zones.length+" zonas";const box=$("zones");box.replaceChildren();zones.slice(-12).reverse().forEach(z=>{const r=document.createElement("div");r.className="zone";const a=document.createElement("strong");a.className=z.side==="BUY"?"buy":"sell";a.textContent=(z.side==="BUY"?"ABSORCIÓN BUY":"ABSORCIÓN SELL")+" · "+fmt(z.low,1)+"–"+fmt(z.high,1);const b=document.createElement("span");b.textContent=fmt(z.aggr,3)+" BTC · "+new Date(z.time).toLocaleTimeString();r.append(a,b);box.append(r)});if(!zones.length)box.textContent="Aún no se han detectado absorciones fuertes.";}
+function updateThreshold(q){sample.push(q);if(sample.length>500)sample.shift();if(sample.length>=50){const a=[...sample].sort((x,y)=>x-y);threshold=Math.max(.01,a[Math.floor((a.length-1)*.9)]);$("threshold").textContent=fmt(threshold);}}
+function startBar(t,p){const m=Math.floor(t/minute)*minute;if(current&&m>current.time)finishBar(current);if(current&&m<current.time)return;if(!current)current={time:m,open:p,high:p,low:p,close:p,buy:0,sell:0,volume:0,delta:0};}
+function finishBar(b){if(!b||!b.volume)return;const range=Math.max(b.high-b.low,.01);b.eff=(range/b.volume);b.pos=(b.close-b.low)/range;b.delta=b.buy-b.sell;
+ const prior=bars.slice(-30);if(prior.length>=20){const ab=prior.reduce((s,x)=>s+x.buy,0)/prior.length,as=prior.reduce((s,x)=>s+x.sell,0)/prior.length,ae=prior.reduce((s,x)=>s+x.eff,0)/prior.length;const inefficient=b.eff<ae*.6;const buyAbs=b.sell>=Math.max(as*2,.02)&&b.sell>=b.buy*1.35&&inefficient&&b.pos>=.68;const sellAbs=b.buy>=Math.max(ab*2,.02)&&b.buy>=b.sell*1.35&&inefficient&&b.pos<=.32;if(buyAbs||sellAbs){const side=buyAbs?"BUY":"SELL",w=Math.max((b.high-b.low)*.3,3),low=side==="BUY"?b.low:b.high-w,high=side==="BUY"?b.low+w:b.high;const dup=zones.some(z=>z.side===side&&Math.abs(z.time-b.time)<10*minute&&Math.max(z.low,low)<=Math.min(z.high,high));if(!dup){zones.push({side,low,high,time:b.time,aggr:side==="BUY"?b.sell:b.buy});if(zones.length>100)zones.shift();syncZones();renderZones();}}}
+ bars.push({...b});if(bars.length>1000)bars.shift();}
+function addTrade(x){const p=+x.p,q=+x.q,t=+x.T;if(!Number.isFinite(p)||!Number.isFinite(q)||!Number.isFinite(t))return;const side=x.m?"SELL":"BUY",big=q>=threshold;cvd+=side==="BUY"?q:-q;if(big){if(side==="BUY")bigBuy+=q;else bigSell+=q;bigCount++;updateMarkers(Math.floor(t/minute),p,side,q);}$("bigbuy").textContent=fmt(bigBuy,5);$("bigsell").textContent=fmt(bigSell,5);$("bigcount").textContent=bigCount;$("cvd").textContent=(cvd>=0?"+":"")+fmt(cvd,5);$("price").textContent=p.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});$("feed").textContent="Flujo en vivo · "+new Date(t).toLocaleTimeString();updateThreshold(q);
+ const m=Math.floor(t/minute)*minute;if(current&&m>current.time){finishBar(current);current=null;}if(!current)current={time:m,open:p,high:p,low:p,close:p,buy:0,sell:0,volume:0,delta:0};if(m<current.time)return;current.high=Math.max(current.high,p);current.low=Math.min(current.low,p);current.close=p;current.volume+=q;if(side==="BUY")current.buy+=q;else current.sell+=q;current.delta=current.buy-current.sell;
+ const tm=Math.floor(current.time/1000);candles.update({time:tm,open:current.open,high:current.high,low:current.low,close:current.close});drawBigPrints();deltaSeries.update({time:tm,value:current.delta,color:current.delta>=0?"#2496ff":"#ff5364"});$("delta").textContent=(current.delta>=0?"+":"")+fmt(current.delta,5);$("delta").className="value "+(current.delta>=0?"buy":"sell");
+}
+function connect(){try{ws=new WebSocket("wss://fstream.binance.com/market/ws/btcusdt@aggTrade");ws.onopen=()=>{$("status").className="pill on";$("statusText").textContent="Conectado";};ws.onmessage=e=>{try{addTrade(JSON.parse(e.data))}catch(err){}};ws.onclose=()=>{$("status").className="pill";$("statusText").textContent="Reconectando";setTimeout(connect,1800)};ws.onerror=()=>ws.close();}catch(e){setTimeout(connect,2500)}}
+$("reset").onclick=()=>{if(ws)ws.close();current=null;bars=[];sample=[];threshold=.01;cvd=bigBuy=bigSell=bigCount=0;zones=[];bigPrints=[];drawBigPrints();zoneLines.forEach(x=>{try{candles.removePriceLine(x)}catch(e){}});zoneLines=[];candles.setData([]);deltaSeries.setData([]);["delta","cvd","bigbuy","bigsell","bigcount","buyabs","sellabs"].forEach(id=>$(id).textContent="0");$("threshold").textContent="0.0100";renderZones();connect();};
+initChart();connect();
+})();
+</script></body></html>
